@@ -58,13 +58,19 @@
       <h1 class="title">Noel mùa thi<br><span>be like…</span></h1>
       <p class="duel-banner" id="duelBanner" hidden></p>
       <button class="btn btn--primary btn--big" id="startBtn" type="button">Hold on! Nghỉ chút đã</button>
-      <p class="plays-line"><span id="playsLeft">2</span> lượt chơi còn lại hôm nay <button type="button" class="chip chip--gold chip-btn-like" id="bigSpinChip" data-grand hidden>🎡 Quay giải lớn (<span data-spins>0</span>)</button></p>
+      <p class="plays-line"><span id="playsLeft">2</span> lượt chơi còn lại hôm nay</p>
+      <button type="button" class="spin-card" data-grand data-spin-card>
+        <span class="spin-ico" aria-hidden="true"><i class="spin-wheel"></i></span>
+        <span class="spin-txt"><b>Vòng quay may mắn</b><small class="spin-sub">Xem cách nhận lượt quay</small></span>
+        <span class="spin-badge" aria-hidden="true" hidden>0</span>
+        <span class="spin-go" aria-hidden="true">›</span>
+      </button>
       <p class="free-line">Chơi không cần đăng ký – nhận quà mới cần xác thực số điện thoại qua Zalo.</p>
-      <button class="link-btn link-btn--light" type="button" id="homeCodeBtn">🎁 Có mã trên Santa Card? Nhập để +3 lượt</button>
+      <button class="btn-sub btn-sub--glass btn-sub--block" type="button" id="homeCodeBtn"><span class="bi" aria-hidden="true">🎁</span><span>Có mã trên Santa Card? Nhập để +3 lượt</span></button>
       <nav class="home-links" aria-label="Khám phá thêm">
-        <button type="button" data-go="tree"><span>🎄</span>Cây thông</button>
-        <button type="button" data-go="rank"><span>🏆</span>Bảng vàng</button>
-        <button type="button" data-go="me"><span>🎁</span>Ví quà<i class="dot" id="meDot" hidden></i></button>
+        <button type="button" data-go="tree"><span class="hl-ico" aria-hidden="true">🎄</span>Cây thông</button>
+        <button type="button" data-go="rank"><span class="hl-ico" aria-hidden="true">🏆</span>Bảng vàng</button>
+        <button type="button" data-go="me"><span class="hl-ico" aria-hidden="true">🎁</span>Ví quà<i class="dot" id="meDot" hidden></i></button>
       </nav>
       <footer class="foot foot--light">
         <p>KitKat Xmas Cracker – 35.000đ · Circle K · GS25 · TikTok Shop</p>
@@ -138,13 +144,19 @@
         <p class="box-text" id="boxText" aria-live="polite">Chạm để mở quà<br>của ông Noel</p>
         <div class="tap-dots" id="tapDots" aria-hidden="true"><i></i><i></i><i></i></div>
       </div>
-      <button class="link-btn link-btn--light" type="button" id="replayIntroBtn">▶ Xem lại lời chào của ông Noel</button>
+      <button type="button" class="spin-card" data-grand data-spin-card>
+        <span class="spin-ico" aria-hidden="true"><i class="spin-wheel"></i></span>
+        <span class="spin-txt"><b>Vòng quay may mắn</b><small class="spin-sub">Xem cách nhận lượt quay</small></span>
+        <span class="spin-badge" aria-hidden="true" hidden>0</span>
+        <span class="spin-go" aria-hidden="true">›</span>
+      </button>
       <nav class="home-links home-links--sm" aria-label="Khám phá thêm">
-        <button type="button" data-go="tree"><span>🎄</span>Cây thông</button>
-        <button type="button" data-go="rank"><span>🏆</span>Bảng vàng</button>
-        <button type="button" data-go="me"><span>🎁</span>Ví quà</button>
-        <button type="button" data-go="entry"><span>🔑</span>Nhập mã</button>
+        <button type="button" data-go="tree"><span class="hl-ico" aria-hidden="true">🎄</span>Cây thông</button>
+        <button type="button" data-go="rank"><span class="hl-ico" aria-hidden="true">🏆</span>Bảng vàng</button>
+        <button type="button" data-go="me"><span class="hl-ico" aria-hidden="true">🎁</span>Ví quà</button>
+        <button type="button" data-go="entry"><span class="hl-ico" aria-hidden="true">🔑</span>Nhập mã</button>
       </nav>
+      <button class="btn-sub btn-sub--glass btn-sub--block" type="button" id="replayIntroBtn"><span class="bi" aria-hidden="true">▶</span><span>Xem lại lời chào của ông Noel</span></button>
     </section>
 
     <!-- ============ 3b. KÉO CRACKER (game: chạm / vuốt / kéo chuột / Space) ============ -->
@@ -194,7 +206,12 @@
     <!-- ============ 4. MỞ QUÀ ============ -->
     <section class="screen screen--red screen--gifts" data-screen="gifts" aria-label="Mở quà">
       <header class="bar bar--light"><h2>Quà của ông Noel nè!</h2></header>
-      <button type="button" class="chip chip--gold chip--center chip-btn-like" id="giftBigSpin" data-grand hidden>🎡 Bạn có <span data-spins>0</span> lượt quay giải lớn – quay ngay</button>
+      <button type="button" class="spin-card spin-card--sm" data-grand data-spin-card>
+        <span class="spin-ico" aria-hidden="true"><i class="spin-wheel"></i></span>
+        <span class="spin-txt"><b>Vòng quay may mắn</b><small class="spin-sub">Xem cách nhận lượt quay</small></span>
+        <span class="spin-badge" aria-hidden="true" hidden>0</span>
+        <span class="spin-go" aria-hidden="true">›</span>
+      </button>
       <div class="gift-cards">
         <div class="flip" id="flipBar"><div class="flip-in">
           <div class="flip-face flip-back"><span>1</span></div>
@@ -218,12 +235,10 @@
         <p class="prize-note" id="prizeNote"></p>
       </div>
       <button class="btn btn--primary btn--big" type="button" data-go="card" id="toCardBtn">Tạo Santa Card của mình</button>
-      <div class="sub-actions sub-actions--one">
-        <a class="link-btn link-btn--light" id="filterBtn" href="#" target="_blank" rel="noopener">🎬 Quay video với filter TikTok “Noel … be like”</a>
-      </div>
-      <div class="sub-actions">
-        <button class="link-btn link-btn--light" type="button" id="duelBtn">🤝 Thách bạn kéo</button>
-        <button class="link-btn link-btn--light" type="button" id="againBtn">🔁 Mở quà lượt nữa</button>
+      <div class="action-grid">
+        <button class="btn-sub btn-sub--cream" type="button" id="duelBtn"><span class="bi" aria-hidden="true">🤝</span><span>Thách bạn kéo</span></button>
+        <button class="btn-sub btn-sub--cream" type="button" id="againBtn"><span class="bi" aria-hidden="true">🔁</span><span>Mở quà lượt nữa</span></button>
+        <a class="btn-sub btn-sub--glass btn-sub--wide" id="filterBtn" href="#" target="_blank" rel="noopener"><span class="bi" aria-hidden="true">🎬</span><span>Quay video với filter TikTok “Noel … be like”</span></a>
       </div>
     </section>
 
@@ -236,12 +251,22 @@
       </div>
       <p class="hint hint--center" id="gestureHint">Story 9:16 · kéo để di chuyển ảnh · chụm/mở 2 ngón để zoom</p>
       <div class="card-tools">
-        <label class="btn btn--ghost btn--sm upload-btn">📷 Chọn ảnh / selfie
-          <input type="file" id="photoInput" accept="image/*" capture="user" hidden>
-        </label>
-        <div class="seg" role="radiogroup" aria-label="Câu in trên thiệp">
-          <button type="button" class="seg-btn is-on" data-quote="joke" role="radio" aria-checked="true">Santa's Joke</button>
-          <button type="button" class="seg-btn" data-quote="chal" role="radio" aria-checked="false">Thử thách</button>
+        <div class="action-grid photo-pick">
+          <!-- input ẩn bằng kiểu "chỉ ẩn thị giác" (không display:none) để iOS vẫn mở hộp chọn ảnh -->
+          <label class="btn-sub pick-btn" id="photoLibBtn"><span class="bi" aria-hidden="true">🖼️</span><span>Chọn từ thư viện</span>
+            <input type="file" id="photoLib" class="vh-input" accept="image/*">
+          </label>
+          <label class="btn-sub pick-btn" id="photoCamBtn"><span class="bi" aria-hidden="true">🤳</span><span>Chụp selfie</span>
+            <input type="file" id="photoCam" class="vh-input" accept="image/*" capture="user">
+          </label>
+        </div>
+        <p class="form-msg photo-msg" id="photoMsg" role="status" aria-live="polite"></p>
+        <div class="quote-row">
+          <div class="seg" role="radiogroup" aria-label="Câu in trên thiệp">
+            <button type="button" class="seg-btn is-on" data-quote="joke" role="radio" aria-checked="true">Santa's Joke</button>
+            <button type="button" class="seg-btn" data-quote="chal" role="radio" aria-checked="false">Thử thách</button>
+          </div>
+          <button type="button" class="btn-sub btn-sub--sm" id="jokeShuffleBtn"><span class="bi" aria-hidden="true">🎲</span><span>Đổi câu khác</span></button>
         </div>
       </div>
       <button class="btn btn--primary btn--big" type="button" id="makeCardBtn">Xong, tạo thiệp!</button>
@@ -259,9 +284,9 @@
         <ol><li>Mở Instagram / Facebook / TikTok</li><li>Bấm tạo Story (dấu +)</li><li>Chọn ảnh Santa Card vừa lưu, dán caption</li></ol>
       </div>
       <button class="btn btn--primary btn--big" type="button" id="shareBtn">Đăng Story</button>
-      <div class="sub-actions">
-        <button class="link-btn" type="button" id="downloadBtn">⬇️ Tải ảnh</button>
-        <button class="link-btn" type="button" data-go="tree">🎄 Cây thông</button>
+      <div class="action-grid">
+        <button class="btn-sub" type="button" id="downloadBtn"><span class="bi" aria-hidden="true">⬇️</span><span>Tải ảnh</span></button>
+        <button class="btn-sub" type="button" data-go="tree"><span class="bi" aria-hidden="true">🎄</span><span>Cây thông</span></button>
       </div>
     </section>
 
@@ -313,7 +338,7 @@
       <p class="dr-title" id="drTitle"></p>
       <p class="dr-sub" id="drSub"></p>
       <button class="btn btn--primary btn--big" type="button" id="drNextBtn">Chơi lượt của mình</button>
-      <div class="sub-actions"><button class="link-btn" type="button" id="drRematchBtn">🔁 Thách lại</button></div>
+      <div class="action-grid"><button class="btn-sub btn-sub--wide" type="button" id="drRematchBtn"><span class="bi" aria-hidden="true">🔁</span><span>Thách lại</span></button></div>
     </section>
 
     <!-- ============ BẢNG VÀNG LỰC KÉO ============ -->
@@ -355,7 +380,7 @@
         <input id="otpInput" type="text" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="one-time-code" class="otp-input">
         <p class="hint">Bản demo: mã OTP là <b>123456</b>.</p>
         <p class="form-msg" id="otpMsg" role="status"></p>
-        <button class="link-btn" type="button" id="changePhoneBtn">Đổi số khác</button>
+        <button class="btn-sub btn-sub--sm" type="button" id="changePhoneBtn"><span class="bi" aria-hidden="true">✏️</span><span>Đổi số khác</span></button>
       </form>
       <div class="claim-done" id="claimDone" hidden>
         <p>Voucher của bạn:</p>
@@ -392,8 +417,22 @@
       </div>
       <p class="wheel-msg" id="wheelMsg"></p>
       <button class="btn btn--primary btn--big" type="button" id="spinBtn">Quay</button>
+      <!-- 0 lượt: thay nút "Quay" bằng hướng dẫn nhận lượt -->
+      <div class="spin-how" id="spinHow" hidden>
+        <h3 class="spin-how-title">Cách nhận lượt quay</h3>
+        <button type="button" class="how-card" id="howCodeBtn">
+          <span class="how-ico" aria-hidden="true">🎁</span>
+          <span class="how-txt"><b>Nhập mã cracker</b><small>Mỗi mã trên Santa Card = 1 lượt quay</small></span>
+          <span class="how-go" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="how-card" id="howCollBtn">
+          <span class="how-ico" aria-hidden="true">🛍️</span>
+          <span class="how-txt"><b>Hoàn thành Bộ sưu tập (<span id="howCollCount">0/6</span>)</b><small id="howCollSub">Đủ bộ = 1 lượt quay</small></span>
+          <span class="how-go" aria-hidden="true">›</span>
+        </button>
+      </div>
       <div class="grand-pending" id="grandPending"></div>
-      <a class="link-btn link-btn--light" href="the-le.html" target="_blank" rel="noopener" id="rulesLink">📜 Thể lệ chương trình</a>
+      <a class="text-link text-link--light" href="the-le.html" target="_blank" rel="noopener" id="rulesLink">📜 Thể lệ chương trình</a>
     </section>
 
     <!-- ============ NHẬN GIẢI LỚN ============ -->
@@ -440,7 +479,7 @@
         <p><b>KitKat Xmas Cracker</b><span class="price">35.000đ</span></p>
       </div>
       <div class="buy-row" id="buyRow"></div>
-      <button class="link-btn" type="button" id="haveCodeBtn">🎁 Mình có mã cracker rồi</button>
+      <button class="btn-sub btn-sub--block" type="button" id="haveCodeBtn"><span class="bi" aria-hidden="true">🎁</span><span>Mình có mã cracker rồi</span></button>
       <button class="btn btn--primary btn--big" type="button" data-go="home">Quay lại ngày mai</button>
       <footer class="foot">
         <p>KitKat Xmas Cracker – 35.000đ · Circle K · GS25 · TikTok Shop</p>

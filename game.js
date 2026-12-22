@@ -107,7 +107,31 @@
       'Thức xuyên đêm không làm bạn giỏi hơn, chỉ làm quầng thâm giống kính râm của ông.',
       'Ông chui ống khói, bạn chui vào chăn. Ai cũng có cách nghỉ riêng.',
       'Bài khó quá? Bẻ đôi như KitKat, chia nhỏ ra là xong.',
-      'Sao ông không đi thi? Vì ông quen phát quà, không quen nhận điểm.'
+      'Sao ông không đi thi? Vì ông quen phát quà, không quen nhận điểm.',
+      'Ông có danh sách bé ngoan, bạn có danh sách việc chưa làm. Danh sách bạn dài hơn.',
+      'Deadline giống ông Noel: ai cũng biết ngày đến mà vẫn bất ngờ.',
+      'Ông làm việc một đêm mỗi năm. Đó mới gọi là cân bằng cuộc sống.',
+      'Tuần lộc mũi đỏ vì lạnh, mắt bạn đỏ vì thức khuya.',
+      'Ông mặc đồ đỏ cả năm cho may. Bạn thử trước hôm thi xem.',
+      'Noel này ông không tặng điểm A, ông tặng giờ nghỉ.',
+      'Túi quà của ông nặng 100 ký, vẫn nhẹ hơn bài tập nhóm.',
+      'Làm nhóm 5 người mà mình bạn làm? Ông cũng giao quà một mình đây.',
+      'Ông xuống ống khói còn nhanh hơn bạn ra khỏi giường.',
+      "Slide cuối ghi 'Thank you', còn ông ghi 'Nghỉ đi con'.",
+      'FA mùa Noel? Ông cũng đi làm đêm 24 đây, có sao đâu.',
+      'Người ta có đôi, KitKat có thanh. Bẻ ra là đủ cặp.',
+      'Bạn hỏi bao giờ có người yêu? Ông chỉ giao quà, không giao người.',
+      'Crush chưa rep? Chắc đang bận viết thư cho ông.',
+      'Hội bạn hẹn Noel từ tháng 10, đến giờ vẫn đang chọn quán.',
+      'Nhóm chat 12 người, đi chơi có 3. Ông gọi đó là phép màu Noel.',
+      'Ông đeo kính râm ban đêm để khỏi thấy deadline của bạn.',
+      "File 'final_cuoi_cung_that' à? Ông cũng có danh sách quà bản số 9.",
+      'Pin điện thoại 5% là lo sạc, còn pin của bạn thì sao?',
+      'Uống ly cà phê thứ tư rồi à? Tuần lộc của ông còn chưa tỉnh bằng bạn.',
+      'Ông râu trắng vì tuổi tác, bạn tóc bạc vì đồ án.',
+      'Mở sách ra là buồn ngủ, đóng sách lại là tỉnh. Phép thuật đấy!',
+      'Kéo cracker còn có quà, kéo deadline chỉ có quầng thâm.',
+      'Nghỉ 4 phút không trượt môn đâu, ông hứa với tư cách ông già Noel.'
     ],
     CHALLENGES: [
       'Chụp góc học tập bừa nhất của bạn – càng loạn càng tốt.',
@@ -282,9 +306,11 @@
     spins: [],                    // lượt quay giải lớn: [{src:'code'|'collection', ref}]
     grandWins: [],                // giải lớn đã trúng
     grandLocal: { total: {}, day: '', today: {} }, // đếm giải trên THIẾT BỊ (bản offline)
-    goldFrame: false              // đã mở khoá khung "Noel vàng"
+    goldFrame: false,             // đã mở khoá khung "Noel vàng"
+    jokesSeen: []                 // các câu joke đã hiện trong vòng hiện tại (hết danh sách mới xáo lại)
   });
   const state = Object.assign(defaults(), store.get(KEY, {}));
+  if (!Array.isArray(state.jokesSeen)) state.jokesSeen = []; // người chơi cũ chưa có trường này
   let gallery = store.get(GKEY, []);
   function save() { store.set(KEY, state); cookie.set('kkc_plays', state.day + '|' + state.base); }
   function saveGallery() {
@@ -314,9 +340,36 @@
   function updatePlays() {
     $('#playsLeft').textContent = playsLeft();
     $$('[data-plays]').forEach((el) => (el.textContent = playsLeft()));
-    $('#bigSpinChip').hidden = !state.spins.length;
-    $$('[data-spins]').forEach((el) => (el.textContent = state.spins.length));
-    $('#giftBigSpin').hidden = !state.spins.length;
+    updateSpinCards();
+  }
+  /** Thẻ "Vòng quay may mắn" (trang chủ, hộp quà, mở quà): luôn hiện; có lượt thì sáng lên + huy hiệu số */
+  function updateSpinCards() {
+    const n = state.spins.length;
+    $$('[data-spin-card]').forEach((el) => {
+      el.classList.toggle('has-spins', n > 0);
+      el.querySelector('.spin-sub').textContent = n ? `Bạn có ${n} lượt quay – quay ngay!` : 'Xem cách nhận lượt quay';
+      const badge = el.querySelector('.spin-badge');
+      badge.hidden = !n; badge.textContent = n;
+      el.setAttribute('aria-label', n ? `Vòng quay may mắn: bạn có ${n} lượt quay, quay ngay` : 'Vòng quay may mắn: xem cách nhận lượt quay');
+    });
+  }
+
+  /** Santa's Joke không lặp: bốc ngẫu nhiên trong các câu CHƯA hiện (tương đương xáo trộn rồi lấy lần lượt).
+      Câu đã hiện lưu trong state.jokesSeen (localStorage); dùng hết danh sách mới xáo lại, và không lặp đúng câu vừa gặp. */
+  function nextJoke() {
+    const all = CONFIG.JOKES;
+    let seen = state.jokesSeen.filter((j) => all.includes(j)); // bỏ câu đã bị xoá khỏi CONFIG
+    let pool = all.filter((j) => !seen.includes(j));
+    if (!pool.length) {
+      const last = seen[seen.length - 1];
+      seen = last ? [last] : []; // vòng mới: giữ câu vừa gặp để không lặp lại ngay
+      pool = all.filter((j) => j !== last);
+      if (!pool.length) pool = all.slice();
+    }
+    const j = pick(pool);
+    seen.push(j);
+    state.jokesSeen = seen; save();
+    return j;
   }
 
   /* =======================================================
@@ -1192,7 +1245,7 @@
     result = {
       force,
       bar: pickPreferNew(CONFIG.BARS, state.coll.bars),
-      joke: pick(CONFIG.JOKES),
+      joke: nextJoke(),
       chal: pick(CONFIG.CHALLENGES),
       prize,
       code: null // mã voucher chỉ cấp sau khi xác thực số điện thoại (màn Nhận quà)
@@ -1226,7 +1279,7 @@
     flipTimers.forEach(clearTimeout); flipTimers = [];
     $$('.flip').forEach((f) => f.classList.remove('is-open'));
     $('#prizeBox').classList.remove('is-on');
-    $('#giftBigSpin').hidden = !state.spins.length;
+    updateSpinCards();
     $('#barArt').innerHTML = barSVG(r.bar.id);
     $('#barName').textContent = r.bar.name;
     $('#barText').textContent = r.bar.text;
@@ -1451,14 +1504,13 @@
       ctx.textAlign = 'left'; ctx.fillStyle = '#BC1222'; ctx.font = '800 30px "Baloo 2", sans-serif';
       ctx.fillText(o.quoteLabel, J.x + padX, J.y + 48);
     }
-    let fs = 38, lines;
+    let fs = 40, lines;
     const maxW = J.w - padX * 2, availH = J.h - labelH - 14;
-    do {
+    do { // co chữ tới khi vừa ô (nhỏ nhất 22px)
+      fs -= 2;
       ctx.font = `600 ${fs}px "Be Vietnam Pro", sans-serif`;
       lines = wrapLines(ctx, '“' + o.quote + '”', maxW);
-      if (lines.length * fs * 1.28 <= availH) break;
-      fs -= 2;
-    } while (fs > 22);
+    } while (fs > 22 && lines.length * fs * 1.28 > availH);
     ctx.fillStyle = '#3A1C14'; ctx.textAlign = 'left';
     lines.forEach((l, i) => ctx.fillText(l, J.x + padX, J.y + labelH + 12 + fs * (0.95 + i * 1.28)));
 
@@ -1493,9 +1545,9 @@
 
   // Trạng thái trình tạo thiệp
   const Card = {
-    frameIdx: 0, quoteType: 'joke', photo: null, tf: { x: 0, y: 0, z: 1 },
+    frameIdx: 0, quoteType: 'joke', photo: null, tf: { x: 0, y: 0, z: 1 }, joke: '',
     opts(scale, preview) {
-      const r = result || { joke: CONFIG.JOKES[0], chal: CONFIG.CHALLENGES[0], bar: CONFIG.BARS[0] };
+      const r = result || { joke: this.joke || CONFIG.JOKES[0], chal: CONFIG.CHALLENGES[0], bar: CONFIG.BARS[0] };
       const isJoke = this.quoteType === 'joke';
       return {
         scale, preview,
@@ -1542,26 +1594,72 @@
     }));
   }
   bindSeg('quote', (v) => { Card.quoteType = v; });
-
-  $('#photoInput').addEventListener('change', (e) => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    const url = URL.createObjectURL(f);
-    const img = new Image();
-    img.onload = () => {
-      // thu nhỏ ảnh lớn cho nhẹ máy
-      const max = 1600, k = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      Card.photo = c; Card.tf = { x: 0, y: 0, z: 1 };
-      Card.redraw();
-      toast('Kéo để chỉnh vị trí, chụm 2 ngón để zoom 👌');
-    };
-    img.onerror = () => toast('Không đọc được ảnh này, thử ảnh khác nhé.');
-    img.src = url;
-    e.target.value = '';
+  // "🎲 Đổi câu khác": đổi Santa's Joke in trên thiệp (đang chọn "Thử thách" thì chuyển về Santa's Joke)
+  $('#jokeShuffleBtn').addEventListener('click', () => {
+    const j = nextJoke();
+    if (result) { result.joke = j; $('#jokeText').textContent = j; } else Card.joke = j;
+    if (Card.quoteType !== 'joke') $('[data-quote="joke"]').click(); // bindSeg tự vẽ lại
+    else Card.redraw();
+    Sound.click();
   });
+
+  /* Ảnh người chơi: 2 nút dùng chung 1 hàm xử lý
+     - #photoLib  "Chọn từ thư viện": accept="image/*", KHÔNG có capture -> điện thoại mở thư viện ảnh
+     - #photoCam  "Chụp selfie"     : accept="image/*" capture="user" -> mở camera trước */
+  function setPhotoMsg(text, type) {
+    const m = $('#photoMsg'); m.textContent = text || ''; m.className = 'form-msg photo-msg' + (type ? ' is-' + type : '');
+  }
+  function setPhotoBusy(on) { $$('.pick-btn').forEach((b) => b.classList.toggle('is-busy', on)); }
+  function handlePhotoFile(file) {
+    setPhotoMsg('');
+    if (!file) return;
+    if (file.type && !/^image\//i.test(file.type)) {
+      const msg = 'Tệp này không phải ảnh. Hãy chọn một tấm ảnh (JPG, PNG…).';
+      setPhotoMsg(msg, 'err'); toast(msg); return;
+    }
+    let url;
+    try { url = URL.createObjectURL(file); } catch (err) { setPhotoMsg('Không mở được ảnh này, thử ảnh khác nhé.', 'err'); return; }
+    const img = new Image();
+    let finished = false;
+    setPhotoBusy(true); setPhotoMsg('Đang tải ảnh…');
+    const finish = (errMsg) => {
+      if (finished) return; finished = true;
+      clearTimeout(timer); URL.revokeObjectURL(url); setPhotoBusy(false);
+      if (errMsg) { setPhotoMsg(errMsg, 'err'); toast(errMsg, 3600); } else setPhotoMsg('');
+    };
+    // không bao giờ treo màn hình: quá 15 giây chưa đọc xong thì báo lỗi
+    const timer = setTimeout(() => finish('Ảnh tải quá lâu. Thử ảnh khác hoặc chụp selfie nhé.'), 15000);
+    img.onload = () => {
+      if (finished) return;
+      try {
+        const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        if (!w || !h) throw new Error('empty');
+        // thu nhỏ ảnh lớn cho nhẹ máy
+        const max = 1600, k = Math.min(1, max / Math.max(w, h));
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        const cx = c.getContext('2d');
+        if (!cx) throw new Error('no-ctx');
+        cx.drawImage(img, 0, 0, c.width, c.height);
+        Card.photo = c; Card.tf = { x: 0, y: 0, z: 1 };
+        finish();
+        Card.redraw();
+        toast('Kéo để chỉnh vị trí, chụm 2 ngón để zoom 👌');
+      } catch (err) {
+        finish('Ảnh này quá lớn hoặc bị lỗi, thử ảnh khác nhé.');
+      }
+    };
+    img.onerror = () => finish('Không đọc được ảnh này (có thể là định dạng HEIC/RAW). Hãy chọn ảnh JPG/PNG hoặc chụp selfie nhé.');
+    img.src = url;
+  }
+  ['#photoLib', '#photoCam'].forEach((sel) => {
+    $(sel).addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      handlePhotoFile(f);
+      e.target.value = ''; // reset: chọn lại đúng ảnh cũ vẫn chạy
+    });
+  });
+  // chạm vào ô ảnh trống trên thiệp -> mở thư viện ảnh
+  const openPhotoLibrary = () => $('#photoLib').click();
 
   // Kéo / zoom 2 ngón trên canvas (ảnh di chuyển trong đúng ô ảnh)
   (function bindGestures() {
@@ -1574,8 +1672,10 @@
       if (arr.length === 1) return { x: arr[0].x, y: arr[0].y, d: 0 };
       const [a, b] = arr; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
     };
+    // Chưa có ảnh: mở thư viện ở sự kiện "click" (iOS chỉ cho mở hộp chọn tệp từ một cú chạm hoàn chỉnh, không phải pointerdown)
+    cv.addEventListener('click', () => { if (!Card.photo) openPhotoLibrary(); });
     cv.addEventListener('pointerdown', (e) => {
-      if (!Card.photo) { $('#photoInput').click(); return; }
+      if (!Card.photo) return;
       cv.setPointerCapture(e.pointerId);
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = snapshot();
     });
@@ -2239,11 +2339,22 @@
   onEnter.grand = () => {
     const n = state.spins.length;
     $('#spinCount').textContent = n;
+    // 0 lượt: ẩn nút "Quay", hiện khối "Cách nhận lượt quay" (2 thẻ bấm được)
+    $('#spinBtn').hidden = !n;
     $('#spinBtn').disabled = !n || Wheel.spinning;
-    $('#spinBtn').textContent = n ? 'Quay' : 'Hết lượt quay';
-    $('#wheelMsg').textContent = n ? 'Chạm “Quay” (máy tính: click hoặc Space). Kết quả có ngay sau 3 giây!' : 'Nhập mã cracker thật hoặc hoàn thành Bộ sưu tập để có lượt quay.';
+    $('#spinBtn').textContent = 'Quay';
+    $('#spinHow').hidden = !!n;
+    $('#wheelMsg').textContent = n ? 'Chạm “Quay” (máy tính: click hoặc Space). Kết quả có ngay sau 3 giây!' : 'Bạn đang hết lượt quay. Nhận thêm lượt theo 2 cách dưới đây nhé!';
+    $('#howCollCount').textContent = `${collCount()}/${COLL_TOTAL}`;
+    const collUsed = state.coll.badge; // đã đủ bộ = đã nhận lượt quay từ Bộ sưu tập (chỉ 1 lần)
+    $('#howCollBtn').classList.toggle('is-done', collUsed);
+    $('#howCollSub').textContent = collUsed ? '✓ Đã nhận' : 'Đủ bộ = 1 lượt quay';
     renderGrandPending();
   };
+  // "Nhập mã cracker": mở màn nhập mã và ô nhập mã
+  $('#howCodeBtn').addEventListener('click', () => { Sound.click(); openEntry(true); });
+  // "Hoàn thành Bộ sưu tập": mở màn Bộ sưu tập (nút quay lại về màn trước vòng quay)
+  $('#howCollBtn').addEventListener('click', () => { Sound.click(); openPanel('coll'); });
   function renderGrandPending() {
     const list = state.grandWins.filter((w) => w.type !== 'bonus' && !w.claimed);
     $('#grandPending').innerHTML = list.length ? '<p>🏆 Giải chưa nhận:</p>' + list.map((w) =>
