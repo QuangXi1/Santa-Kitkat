@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin – Kéo Cracker cùng Noel Bẻ Lái</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --red:#BC1222; --cream:#FBF4EC; --green:#1E6B3A; --brown:#3A1C14; --gold:#E8B04B; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.45 "Be Vietnam Pro", system-ui, sans-serif; color: var(--brown); background: var(--cream); }
+    header { background: var(--red); color: var(--cream); padding: 14px 24px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    header h1 { margin: 0; font: 800 24px/1 "Baloo 2", sans-serif; flex: 1; }
+    header small { opacity: .8; }
+    main { max-width: 1100px; margin: 0 auto; padding: 20px 20px 60px; }
+    h2 { font: 800 22px/1.1 "Baloo 2", sans-serif; color: var(--red); margin: 28px 0 10px; }
+    .card { background: #fff; border-radius: 16px; padding: 16px 18px; box-shadow: 0 3px 0 rgba(58,28,20,.12); }
+    .login { max-width: 380px; margin: 60px auto; }
+    label { display: block; font-weight: 600; font-size: 13px; margin: 10px 0 4px; }
+    input, select { width: 100%; padding: 10px 12px; border: 2px solid rgba(58,28,20,.2); border-radius: 10px; font: inherit; background: #fff; }
+    button { font: 700 14px/1 "Be Vietnam Pro", sans-serif; border: 0; border-radius: 999px; padding: 10px 16px; cursor: pointer; background: var(--red); color: var(--cream); }
+    button.ghost { background: rgba(58,28,20,.08); color: var(--brown); }
+    button.green { background: var(--green); }
+    button:disabled { opacity: .5; cursor: default; }
+    .err { color: var(--red); font-weight: 600; min-height: 20px; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .tile { background: #fff; border-radius: 14px; padding: 12px 14px; box-shadow: 0 3px 0 rgba(58,28,20,.12); }
+    .tile b { display: block; font: 800 30px/1.1 "Baloo 2", sans-serif; color: var(--red); }
+    .tile small { font-weight: 600; opacity: .7; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid rgba(58,28,20,.1); }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: .5px; opacity: .7; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+    .row > div { flex: 1; min-width: 140px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .thumb { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 3px 0 rgba(58,28,20,.12); }
+    .thumb img { width: 100%; aspect-ratio: 4/5; object-fit: cover; display: block; background: #eee; }
+    .thumb.hidden img { opacity: .3; }
+    .thumb div { padding: 8px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .thumb .acts { flex-direction: row; }
+    .thumb button { padding: 6px 10px; font-size: 12px; flex: 1; }
+    code { font: 600 13px ui-monospace, Menlo, monospace; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(30,107,58,.12); color: var(--green); }
+    .pill.used { background: rgba(188,18,34,.1); color: var(--red); }
+    .scroll { max-height: 360px; overflow: auto; }
+    .note { font-size: 13px; opacity: .75; }
+    .bar { height: 8px; background: var(--gold); border-radius: 4px; min-width: 2px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🎄 Admin · Kéo Cracker cùng Noel Bẻ Lái</h1>
+    <small id="who"></small>
+    <button class="ghost" id="logoutBtn" hidden style="background:rgba(255,255,255,.15);color:#fff">Đăng xuất</button>
+  </header>
+  <main>
+    <section id="offline" class="card login" hidden>
+      <h2 style="margin-top:0">Chưa bật backend</h2>
+      <p>File <code>config.js</code> chưa có <code>SUPABASE_URL</code> và <code>SUPABASE_ANON_KEY</code>, nên game đang chạy offline và chưa có dữ liệu chung để xem.</p>
+      <p>Làm theo mục <b>“Bật backend”</b> trong <code>README.md</code> rồi mở lại trang này.</p>
+    </section>
+
+    <form id="loginForm" class="card login" hidden>
+      <h2 style="margin-top:0">Đăng nhập admin</h2>
+      <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+      <label for="pw">Mật khẩu</label><input id="pw" type="password" autocomplete="current-password" required>
+      <p class="err" id="loginErr"></p>
+      <button type="submit" style="width:100%">Đăng nhập</button>
+      <p class="note">Tài khoản tạo trong Supabase › Authentication › Users, sau đó cấp quyền bằng câu lệnh cuối file <code>supabase/schema.sql</code>.</p>
+    </form>
+
+    <div id="dash" hidden>
+      <div style="display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap">
+        <h2>Tổng quan</h2>
+        <button class="ghost" id="refreshBtn">↻ Làm mới</button>
+      </div>
+      <div class="tiles" id="tiles"></div>
+
+      <h2>14 ngày gần nhất</h2>
+      <div class="card scroll"><table id="byDay"></table></div>
+
+      <h2>Sự kiện đo lường</h2>
+      <div class="card"><table id="events"></table>
+        <p style="margin:12px 0 0"><button class="green" id="csvEvents">⬇ Tải CSV sự kiện</button> <button class="green" id="csvPulls">⬇ Tải CSV lượt kéo</button></p>
+      </div>
+
+      <h2>Santa Card trên Cây thông</h2>
+      <p class="note">Ẩn thiệp không phù hợp (vẫn giữ dữ liệu) hoặc xoá hẳn cả ảnh.</p>
+      <div class="grid" id="cards"></div>
+
+      <h2>Mã cracker (in trên Santa Card)</h2>
+      <div class="card">
+        <form class="row" id="genForm">
+          <div><label for="genCount">Số mã cần tạo</label><input id="genCount" type="number" min="1" max="2000" value="50"></div>
+          <div><label for="genBatch">Tên lô (VD: circlek-dot1)</label><input id="genBatch" maxlength="40" value="lo-1"></div>
+          <div><label for="siteUrl">Link game (để tạo link QR)</label><input id="siteUrl" placeholder="https://..."></div>
+          <button type="submit">Tạo mã</button>
+        </form>
+        <p class="note" id="genMsg"></p>
+        <div class="scroll" style="margin-top:10px"><table id="codes"></table></div>
+        <p style="margin:12px 0 0"><button class="green" id="csvCodes">⬇ Tải CSV mã + link QR</button></p>
+      </div>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="api.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
