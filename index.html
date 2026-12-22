@@ -67,10 +67,11 @@
       </button>
       <p class="free-line">Chơi không cần đăng ký – nhận quà mới cần xác thực số điện thoại qua Zalo.</p>
       <button class="btn-sub btn-sub--glass btn-sub--block" type="button" id="homeCodeBtn"><span class="bi" aria-hidden="true">🎁</span><span>Có mã trên Santa Card? Nhập để +3 lượt</span></button>
-      <nav class="home-links" aria-label="Khám phá thêm">
+      <nav class="home-links home-links--sm" aria-label="Khám phá thêm">
         <button type="button" data-go="tree"><span class="hl-ico" aria-hidden="true">🎄</span>Cây thông</button>
         <button type="button" data-go="rank"><span class="hl-ico" aria-hidden="true">🏆</span>Bảng vàng</button>
         <button type="button" data-go="me"><span class="hl-ico" aria-hidden="true">🎁</span>Ví quà<i class="dot" id="meDot" hidden></i></button>
+        <button type="button" data-wall><span class="hl-ico" aria-hidden="true">🖼️</span>Tường thiệp</button>
       </nav>
       <footer class="foot foot--light">
         <p>KitKat Xmas Cracker – 35.000đ · Circle K · GS25 · TikTok Shop</p>
@@ -279,6 +280,18 @@
       <label class="caption-label" for="captionBox">Caption copy sẵn</label>
       <textarea id="captionBox" rows="4" readonly></textarea>
       <p class="hint hint--center" id="shareBonusHint"></p>
+      <!-- Đăng công khai: CHỈ khi người chơi tự tick (mặc định tắt) -->
+      <div class="public-box" id="publicBox">
+        <label class="consent" for="publicConsent">
+          <input type="checkbox" id="publicConsent" aria-describedby="consentNote">
+          <span>Treo thiệp lên Cây thông chung để mọi người cùng xem</span>
+        </label>
+        <p class="consent-note" id="consentNote">Ảnh và tên hiển thị của bạn sẽ công khai. Đừng đăng ảnh người khác khi chưa được đồng ý.</p>
+        <label class="pub-name-label" for="pubName">Tên hiển thị (không bắt buộc)</label>
+        <input id="pubName" class="pub-name" maxlength="20" placeholder="Để trống = Ẩn danh" autocomplete="nickname" spellcheck="false">
+        <button class="btn-sub btn-sub--block" type="button" id="publishBtn" disabled><span class="bi" aria-hidden="true">🎄</span><span class="pub-lbl">Treo lên Cây thông chung</span></button>
+        <p class="form-msg pub-status" id="publicStatus" role="status" aria-live="polite"></p>
+      </div>
       <div class="story-steps" id="storySteps" hidden>
         <b>Ảnh đã lưu vào máy. Đăng Story trong 3 bước:</b>
         <ol><li>Mở Instagram / Facebook / TikTok</li><li>Bấm tạo Story (dấu +)</li><li>Chọn ảnh Santa Card vừa lưu, dán caption</li></ol>
@@ -287,6 +300,7 @@
       <div class="action-grid">
         <button class="btn-sub" type="button" id="downloadBtn"><span class="bi" aria-hidden="true">⬇️</span><span>Tải ảnh</span></button>
         <button class="btn-sub" type="button" data-go="tree"><span class="bi" aria-hidden="true">🎄</span><span>Cây thông</span></button>
+        <button class="btn-sub btn-sub--wide" type="button" data-wall><span class="bi" aria-hidden="true">🖼️</span><span>Tường Santa Card</span></button>
       </div>
     </section>
 
@@ -307,6 +321,7 @@
       </div>
       <p class="hint hint--light hint--center">Chạm vào quả châu để xem Santa Card</p>
       <p class="hint hint--light hint--center" id="treeMode"></p>
+      <button class="btn-sub btn-sub--glass btn-sub--block" type="button" data-wall><span class="bi" aria-hidden="true">🖼️</span><span>Xem Tường Santa Card của mọi người</span></button>
       <button class="btn btn--primary btn--big" type="button" id="treeCta">Hold on! Mở quà của ông Noel</button>
       <footer class="foot foot--light">
         <p>KitKat Xmas Cracker – 35.000đ · Circle K · GS25 · TikTok Shop</p>
@@ -363,6 +378,16 @@
       <h3 class="sec-title">🤝 Bạn bè nhận kèo của bạn</h3>
       <ul class="list" id="duelList"></ul>
       <button class="btn btn--primary btn--big" type="button" data-start>Hold on! Kéo cracker</button>
+    </section>
+
+    <!-- ============ TƯỜNG SANTA CARD (thiệp công khai của mọi người) ============ -->
+    <section class="screen screen--cream" data-screen="wall" aria-label="Tường Santa Card">
+      <header class="bar"><button class="back" type="button" data-back aria-label="Quay lại">‹</button><h2>Tường Santa Card</h2></header>
+      <p class="wall-sub" id="wallSub">Santa Card mọi người đã treo lên Cây thông chung · mới nhất trước</p>
+      <div class="wall-grid" id="wallGrid"></div>
+      <div class="wall-status" id="wallStatus" role="status" aria-live="polite"></div>
+      <button class="btn-sub btn-sub--block" type="button" id="wallMore" hidden><span class="bi" aria-hidden="true">⬇️</span><span class="more-lbl">Xem thêm</span></button>
+      <button class="btn btn--primary btn--big" type="button" data-start>Hold on! Tạo Santa Card của bạn</button>
     </section>
 
     <!-- ============ NHẬN VOUCHER (SĐT + OTP Zalo giả lập) ============ -->

@@ -1721,7 +1721,9 @@
   /* =======================================================
      12. CHIA SẺ
      ======================================================= */
-  const Share = { blob: null, file: null, url: '', cardId: '', thumb: '', hung: false };
+  // hung: đã treo lên Cây thông TRÊN MÁY (gallery). pub: trạng thái đăng công khai của thiệp hiện tại
+  //   { cardId, state: 'idle' | 'loading' | 'done' | 'error', msg, serverId } – mỗi thiệp mới có pub riêng
+  const Share = { blob: null, file: null, url: '', cardId: '', thumb: '', hung: false, pub: null };
   function caption() {
     return CONFIG.CAPTION.replace('{cap}', CONFIG.FRAMES[Card.frameIdx].cap).replace('{link}', siteLink());
   }
@@ -1745,6 +1747,8 @@
       u.getContext('2d').drawImage(cv, 0, 0, u.width, u.height);
       Share.upload = await new Promise((r) => u.toBlob(r, 'image/jpeg', 0.82));
       Share.hung = false;
+      Share.pub = { cardId: Share.cardId, state: 'idle', msg: '', serverId: null };
+      $('#publicConsent').checked = false; // mặc định KHÔNG đăng công khai, mỗi thiệp hỏi lại
       $('#finalImg').src = Share.url;
       $('#captionBox').value = caption();
       track('card_created', { frame: CONFIG.FRAMES[Card.frameIdx].id, size: '1080x1920', has_photo: !!Card.photo, quote: Card.quoteType });
@@ -1753,11 +1757,14 @@
       console.error(e); toast('Có lỗi khi tạo thiệp, thử lại nhé.');
     } finally { btn.disabled = false; btn.textContent = 'Xong, tạo thiệp!'; }
   });
-  onEnter.share = () => {
+  onEnter.share = (opts = {}) => {
     const done = state.lastShareDay === todayStr();
     $('#shareBonusHint').textContent = done
-      ? 'Hôm nay bạn đã nhận lượt chia sẻ rồi. Chia sẻ vẫn treo thiệp lên Cây thông 🎄'
-      : 'Đăng Story để nhận +1 lượt (1 lần/ngày) và treo thiệp lên Cây thông 🎄';
+      ? 'Hôm nay bạn đã nhận lượt chia sẻ rồi. Chia sẻ vẫn lưu thiệp lên Cây thông trên máy bạn 🎄'
+      : 'Đăng Story để nhận +1 lượt (1 lần/ngày). Thiệp luôn được lưu lên Cây thông trên máy bạn 🎄';
+    $('#pubName').value = state.name || '';
+    renderPublic();
+    if (opts.replay === false) return; // quay lại từ Tường Santa Card: giữ nguyên trạng thái nút
     $('#shareBtn').textContent = 'Đăng Story';
     delete $('#shareBtn').dataset.next;
     $('#storySteps').hidden = true;
@@ -1796,27 +1803,92 @@
       state.lastShareDay = todayStr(); addPlays(CONFIG.SHARE_BONUS);
       msg = `+${CONFIG.SHARE_BONUS} lượt! `;
     }
-    if (!Share.hung) {
-      // [BACKEND] upload ảnh + tạo quả châu trên cây chung
-      gallery.push({ id: Share.cardId, img: Share.thumb, frame: CONFIG.FRAMES[Card.frameIdx].id, at: Date.now() });
-      if (gallery.length > CONFIG.GALLERY_MAX) gallery = gallery.slice(-CONFIG.GALLERY_MAX);
-      saveGallery();
-      Share.hung = true; newBaubleId = Share.cardId;
-      if (Api.online && Share.upload) {
-        const localId = Share.cardId;
-        Api.uploadCard(Share.upload, {
-          player_id: state.pid, nickname: state.name || null, frame: CONFIG.FRAMES[Card.frameIdx].id,
-          quote_type: Card.quoteType, bar: (result && result.bar.id) || 'classic'
-        }).then((row) => {
-          const g = gallery.find((x) => x.id === localId);
-          if (g && row) { g.serverId = row.id; saveGallery(); }
-        }).catch((err) => { console.warn('Upload thiệp lỗi', err); toast('Chưa treo được lên cây chung (mạng yếu). Thiệp vẫn lưu trên máy bạn.'); });
-      }
-    }
-    setTimeout(() => toast(msg + 'Thiệp đã được treo lên Cây thông 🎄', 3000), 1200);
+    hangLocal();
+    // CHỈ đăng công khai khi người chơi đã tick ô đồng ý
+    const wantPublic = Api.online && $('#publicConsent').checked;
+    if (wantPublic) publishCard();
+    const pub = Share.pub;
+    setTimeout(() => {
+      const st = pub && pub.state;
+      toast(msg + (!wantPublic ? 'Thiệp đã lưu lên Cây thông trên máy bạn (chưa đăng công khai) 🎄'
+        : st === 'done' ? 'Thiệp đã lên Cây thông chung, mọi người đều xem được 🎄'
+        : st === 'error' ? 'Thiệp đã lưu trên máy bạn, nhưng chưa treo được lên Cây thông chung.'
+        : 'Thiệp đã lưu trên máy bạn, đang treo lên Cây thông chung…'), 3200);
+    }, 1200);
     $('#shareBtn').textContent = 'Xem Cây thông Break';
     $('#shareBtn').dataset.next = 'tree';
   }
+
+  /** Treo thiệp lên Cây thông TRÊN MÁY (localStorage). Mỗi thiệp chỉ 1 lần. */
+  function hangLocal() {
+    if (Share.hung || !Share.cardId) return;
+    gallery.push({ id: Share.cardId, img: Share.thumb, frame: CONFIG.FRAMES[Card.frameIdx].id, at: Date.now() });
+    if (gallery.length > CONFIG.GALLERY_MAX) gallery = gallery.slice(-CONFIG.GALLERY_MAX);
+    saveGallery();
+    Share.hung = true; newBaubleId = Share.cardId;
+  }
+
+  /** Đăng thiệp công khai lên Cây thông chung + Tường Santa Card.
+      Chỉ chạy khi đã tick ô đồng ý; đang tải hoặc đã xong thì bỏ qua (không tải trùng). */
+  async function publishCard() {
+    const pub = Share.pub;
+    if (!Api.online || !pub || !Share.upload) return;
+    if (!$('#publicConsent').checked) { renderPublic('Tick ô đồng ý ở trên trước khi treo thiệp nhé.'); return; }
+    if (pub.state === 'loading' || pub.state === 'done') return;
+    hangLocal(); // thiệp công khai cũng nằm trên cây trên máy
+    pub.state = 'loading'; pub.msg = ''; renderPublic();
+    const name = ($('#pubName').value || '').trim().slice(0, 20);
+    if (name !== state.name) { state.name = name; save(); }
+    try {
+      const row = await Api.uploadCard(Share.upload, {
+        player_id: state.pid, nickname: name || null, frame: CONFIG.FRAMES[Card.frameIdx].id,
+        quote_type: Card.quoteType, bar: (result && result.bar.id) || 'classic', client_ref: pub.cardId
+      });
+      pub.state = 'done'; pub.serverId = row.id;
+      const g = gallery.find((x) => x.id === pub.cardId);
+      if (g) { g.serverId = row.id; saveGallery(); }
+      if (Share.pub === pub && current === 'share') toast('Thiệp đã lên Cây thông chung 🎄 Mọi người mở link đều xem được!', 3200);
+    } catch (err) {
+      console.warn('Chưa treo được thiệp lên cây chung', err);
+      pub.state = 'error'; pub.msg = publishErrMsg(err); pub.retry = err.reason !== 'limit';
+    }
+    if (Share.pub === pub) renderPublic();
+  }
+  function isNetErr(err) { return !navigator.onLine || !!(err && (err.name === 'AbortError' || err.name === 'TypeError')); }
+  function publishErrMsg(err) {
+    const r = err && err.reason;
+    if (r === 'limit') return 'Hôm nay bạn đã treo nhiều thiệp rồi, mai treo tiếp nhé! Thiệp vẫn lưu trên máy bạn.';
+    if (r === 'schema') return 'Cây thông chung chưa sẵn sàng (máy chủ cần cập nhật). Thiệp vẫn lưu trên máy bạn.';
+    if (isNetErr(err)) return 'Mất kết nối mạng. Thiệp vẫn lưu trên máy bạn, có mạng thì bấm “Thử lại”.';
+    return 'Chưa treo được thiệp lên Cây thông chung. Thiệp vẫn lưu trên máy bạn, bấm “Thử lại” nhé.';
+  }
+  /** Ô đồng ý + nút treo + dòng trạng thái ở màn chia sẻ */
+  function renderPublic(note) {
+    const pub = Share.pub || { state: 'idle' };
+    const box = $('#publicBox'), consent = $('#publicConsent'), btn = $('#publishBtn'), st = $('#publicStatus');
+    const setSt = (t, type) => { st.textContent = t || ''; st.className = 'form-msg pub-status' + (type ? ' is-' + type : ''); };
+    box.classList.toggle('is-offline', !Api.online);
+    if (!Api.online) {
+      consent.disabled = true; btn.hidden = true; $('#pubName').disabled = true;
+      setSt('Chưa bật máy chủ (Supabase) nên chưa đăng công khai được: thiệp chỉ lưu trên máy bạn.');
+      return;
+    }
+    const busy = pub.state === 'loading', done = pub.state === 'done';
+    consent.disabled = busy || done;
+    $('#pubName').disabled = busy || done;
+    btn.hidden = done || (pub.state === 'error' && pub.retry === false);
+    btn.disabled = busy || !consent.checked;
+    btn.querySelector('.bi').textContent = busy ? '⏳' : pub.state === 'error' ? '🔁' : '🎄';
+    btn.querySelector('.pub-lbl').textContent = busy ? 'Đang treo thiệp…' : pub.state === 'error' ? 'Thử lại' : 'Treo lên Cây thông chung';
+    btn.setAttribute('aria-busy', String(busy));
+    if (busy) setSt('Đang tải thiệp lên Cây thông chung…');
+    else if (done) setSt('✓ Đã treo lên Cây thông chung. Ai mở link web cũng xem được thiệp này.', 'ok');
+    else if (pub.state === 'error') setSt(pub.msg, 'err');
+    else setSt(note || (consent.checked ? '' : 'Chưa tick: thiệp chỉ lưu trên máy bạn, không ai khác thấy.'), note ? 'err' : '');
+  }
+  $('#publicConsent').addEventListener('change', () => renderPublic());
+  $('#publishBtn').addEventListener('click', () => { Sound.click(); publishCard(); });
+  $('#pubName').addEventListener('change', () => { state.name = ($('#pubName').value || '').trim().slice(0, 20); save(); });
 
   /* =======================================================
      13. CÂY THÔNG BREAK
@@ -1852,19 +1924,26 @@
     return c.toDataURL('image/jpeg', 0.8);
   }
 
-  let community = [], communityCount = null, treePoll = 0;
+  let community = [], communityCount = null, communityErr = '', treePoll = 0;
   async function fetchCommunity() {
     if (!Api.online) return false;
     try {
-      const [rows, n] = await Promise.all([Api.listCards(30), Api.treeCount()]);
+      // 40 quả châu: ưu tiên thiệp thật (của bạn + mọi người), thiếu mới thêm thiệp mẫu
+      const [rows, n] = await Promise.all([Api.listCards(CONFIG.ORNAMENT_SLOTS.length), Api.treeCount()]);
       const myIds = new Set(gallery.map((g) => g.serverId).filter(Boolean));
       community = (rows || []).filter((r) => !myIds.has(r.id)).map((r) => ({
-        img: Api.publicUrl(r.image_path), mine: false, id: r.id,
+        img: Api.publicUrl(r.image_path), mine: false, id: r.id, at: r.created_at,
         title: 'Santa Card của ' + (r.nickname || 'một bạn chơi')
       }));
       communityCount = Number(n) || 0;
+      communityErr = '';
       return true;
-    } catch (e) { console.warn('Không tải được cây chung', e); return false; }
+    } catch (e) {
+      console.warn('Không tải được cây chung', e);
+      communityErr = e && e.reason === 'schema' ? 'Cây thông chung chưa sẵn sàng (máy chủ cần cập nhật)'
+        : isNetErr(e) ? 'Mất kết nối mạng, chưa tải được thiệp của mọi người' : 'Chưa tải được thiệp của mọi người';
+      return false;
+    }
   }
   onEnter.tree = async () => {
     track('tree_view', { mine: gallery.length });
@@ -1873,7 +1952,7 @@
     renderTree();
     clearInterval(treePoll);
     if (Api.online) {
-      fetchCommunity().then((ok) => { if (ok && current === 'tree') renderTree(); });
+      fetchCommunity().then(() => { if (current === 'tree') renderTree(); });
       // tự làm mới mỗi 30 giây khi đang xem cây
       treePoll = setInterval(() => {
         if (current !== 'tree') return clearInterval(treePoll);
@@ -1890,7 +1969,8 @@
       : CONFIG.TREE_BASE_COUNT + SAMPLES.length + gallery.length;
     const progress = Math.min(1, count / CONFIG.TREE_GOAL);
     $('#treeMode').textContent = Api.online
-      ? (communityCount == null ? 'Đang tải quả châu của mọi người…' : 'Cây chung của mọi người chơi · tự cập nhật 30 giây/lần')
+      ? (communityErr ? communityErr + ' · đang hiện thiệp trên máy bạn và thiệp mẫu'
+        : communityCount == null ? 'Đang tải quả châu của mọi người…' : 'Cây chung của mọi người chơi · tự cập nhật 30 giây/lần')
       : 'Chế độ offline: cây gồm thiệp mẫu và thiệp trên máy bạn';
     $('#treeCount').textContent = count.toLocaleString('vi-VN');
     // đèn sáng dần theo tiến độ
@@ -1904,7 +1984,7 @@
     const items = [
       ...mine.map((g) => ({ img: g.img, mine: true, id: g.id, title: 'Santa Card của bạn' })),
       ...community,
-      ...SAMPLES.map((s, i) => ({ img: sampleImgs[i], mine: false, id: 's' + i, title: `Santa Card của ${s.name}`, s }))
+      ...SAMPLES.map((s, i) => ({ img: sampleImgs[i], mine: false, id: 's' + i, title: `Thiệp mẫu · ${s.name}`, s }))
     ].slice(0, CONFIG.ORNAMENT_SLOTS.length);
     // trải đều quả châu trên cây: dùng thứ tự xen kẽ các vị trí
     const order = spreadOrder(CONFIG.ORNAMENT_SLOTS.length);
@@ -1919,10 +1999,108 @@
       const b = e.target.closest('.bauble'); if (!b) return;
       const it = items[+b.dataset.k]; if (!it) return;
       const big = it.s ? sampleCard(it.s, 0.45) : it.img;
-      openModal(`<h3 id="modalTitle">${esc(it.title)}</h3><img src="${big}" alt="${esc(it.title)}">`);
+      const note = it.s ? '<p class="hint">Thiệp mẫu do chương trình tạo sẵn, không phải của người chơi thật.</p>'
+        : it.mine ? `<p class="hint">${g2pub(it.id) ? 'Đã đăng trên Cây thông chung.' : 'Chỉ lưu trên máy bạn, chưa đăng công khai.'}</p>`
+        : it.at ? `<p class="hint">Đăng ${esc(timeAgo(it.at).toLowerCase())}</p>` : '';
+      openModal(`<h3 id="modalTitle">${esc(it.title)}</h3><img src="${esc(big)}" alt="${esc(it.title)}">${note}`);
     };
     if (!Api.online || communityCount != null) newBaubleId = null;
   }
+  const g2pub = (id) => { const g = gallery.find((x) => x.id === id); return !!(g && g.serverId); };
+  /** "Vừa xong", "5 phút trước", "3 giờ trước", hoặc ngày giờ */
+  function timeAgo(t) {
+    const d = typeof t === 'number' ? new Date(t) : new Date(String(t).replace(/(\.\d{3})\d+/, '$1')); // Safari cũ không đọc được 6 chữ số phần giây
+    if (isNaN(d)) return '';
+    const s = (Date.now() - d.getTime()) / 1000;
+    if (s < 60) return 'Vừa xong';
+    if (s < 3600) return Math.floor(s / 60) + ' phút trước';
+    if (s < 86400) return Math.floor(s / 3600) + ' giờ trước';
+    return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+  }
+
+  /* =======================================================
+     13b. TƯỜNG SANTA CARD – thiệp mọi người đã đồng ý đăng công khai, mới nhất trước.
+     Mỗi lần tải 20 thiệp; "Xem thêm" dùng con trỏ (created_at, id) của thiệp cuối -> không trùng, không sót.
+     Chưa cấu hình Supabase: chỉ hiện thiệp trên máy này.
+     ======================================================= */
+  const WALL_PAGE = 20;
+  const Wall = { items: [], cursor: null, done: false, loading: false, err: '', token: 0 };
+  onEnter.wall = () => loadWall(true);
+  async function loadWall(reset) {
+    if (reset) {
+      Wall.token++; Wall.items = []; Wall.cursor = null; Wall.done = false; Wall.loading = false; Wall.err = '';
+      $('#wallGrid').innerHTML = '';
+    }
+    if (!Api.online) { renderWallLocal(); return; }
+    if (Wall.loading || Wall.done) return;
+    const tk = Wall.token;
+    Wall.loading = true; Wall.err = ''; renderWallStatus();
+    try {
+      const rows = await Api.listCards(WALL_PAGE, Wall.cursor);
+      if (tk !== Wall.token) return;
+      const have = new Set(Wall.items.map((x) => x.id));
+      const fresh = (rows || []).filter((r) => r && r.id && r.image_path && !have.has(r.id));
+      Wall.items.push(...fresh);
+      if (rows.length) { const last = rows[rows.length - 1]; Wall.cursor = { at: last.created_at, id: last.id }; }
+      Wall.done = rows.length < WALL_PAGE;
+      $('#wallGrid').insertAdjacentHTML('beforeend', fresh.map(wallTile).join(''));
+    } catch (e) {
+      if (tk !== Wall.token) return;
+      console.warn('Không tải được Tường Santa Card', e);
+      Wall.err = e && e.reason === 'schema' ? 'Tường Santa Card chưa sẵn sàng (máy chủ cần cập nhật database).'
+        : isNetErr(e) ? 'Mất kết nối mạng, chưa tải được thiệp.' : 'Chưa tải được thiệp, thử lại nhé.';
+    } finally {
+      if (tk === Wall.token) { Wall.loading = false; renderWallStatus(); }
+    }
+  }
+  function wallTile(r) {
+    const name = r.nickname || 'Ẩn danh', mine = gallery.some((g) => g.serverId === r.id);
+    return `<button type="button" class="wall-item" data-wid="${esc(r.id)}">
+      <span class="wall-pic"><img src="${esc(Api.publicUrl(r.image_path))}" alt="Santa Card của ${esc(name)}" loading="lazy" decoding="async" width="540" height="960"></span>
+      <span class="wall-meta"><b>${esc(name)}</b>${mine ? '<i class="wall-mine">Của bạn</i>' : ''}<small><time datetime="${esc(r.created_at)}">${esc(timeAgo(r.created_at))}</time></small></span>
+    </button>`;
+  }
+  function renderWallStatus() {
+    const st = $('#wallStatus'), more = $('#wallMore'), n = Wall.items.length;
+    $('#wallSub').textContent = 'Santa Card mọi người đã treo lên Cây thông chung · mới nhất trước';
+    let html = '';
+    if (Wall.loading && !n) html = '<p class="wall-msg"><span class="spinner" aria-hidden="true"></span>Đang tải thiệp…</p>';
+    else if (Wall.err) html = `<p class="wall-msg is-err">${esc(Wall.err)}</p><button class="btn-sub" type="button" id="wallRetry"><span class="bi" aria-hidden="true">🔁</span><span>Thử lại</span></button>`;
+    else if (!n && Wall.done) html = '<p class="wall-msg">Chưa có Santa Card nào trên Tường. Tạo thiệp và tick “Treo thiệp lên Cây thông chung” để là người đầu tiên nhé! 🎄</p>';
+    st.innerHTML = html;
+    more.hidden = !n || Wall.done || !!Wall.err;
+    more.disabled = Wall.loading;
+    more.querySelector('.more-lbl').textContent = Wall.loading ? 'Đang tải…' : 'Xem thêm';
+  }
+  /** Chưa cấu hình Supabase: chỉ hiện thiệp trên máy này */
+  function renderWallLocal() {
+    $('#wallSub').textContent = 'Chưa cấu hình máy chủ (Supabase) nên Tường chỉ hiện Santa Card trên máy bạn, người khác không xem được.';
+    const mine = gallery.slice().reverse();
+    $('#wallGrid').innerHTML = mine.map((g) => `<button type="button" class="wall-item" data-local="${esc(g.id)}">
+      <span class="wall-pic"><img src="${esc(g.img)}" alt="Santa Card của bạn" loading="lazy" decoding="async"></span>
+      <span class="wall-meta"><b>${esc(state.name || 'Bạn')}</b><i class="wall-mine">Trên máy này</i><small>${esc(timeAgo(g.at))}</small></span>
+    </button>`).join('');
+    $('#wallStatus').innerHTML = mine.length ? '' : '<p class="wall-msg">Bạn chưa có Santa Card nào. Tạo thiệp rồi chia sẻ để lưu thiệp nhé!</p>';
+    $('#wallMore').hidden = true;
+  }
+  $('#wallMore').addEventListener('click', () => loadWall(false));
+  $('#wallStatus').addEventListener('click', (e) => { if (e.target.closest('#wallRetry')) loadWall(!Wall.items.length); });
+  $('#wallGrid').addEventListener('click', (e) => {
+    const b = e.target.closest('.wall-item'); if (!b) return;
+    let title, src, note;
+    if (b.dataset.local) {
+      const g = gallery.find((x) => x.id === b.dataset.local); if (!g) return;
+      title = 'Santa Card của bạn'; src = g.img; note = 'Chỉ lưu trên máy này.';
+    } else {
+      const r = Wall.items.find((x) => x.id === b.dataset.wid); if (!r) return;
+      title = 'Santa Card của ' + (r.nickname || 'Ẩn danh'); src = Api.publicUrl(r.image_path); note = 'Đăng ' + timeAgo(r.created_at).toLowerCase();
+    }
+    openModal(`<h3 id="modalTitle">${esc(title)}</h3><img src="${esc(src)}" alt="${esc(title)}"><p class="hint">${esc(note)}</p>`);
+  });
+  // ảnh lỗi (thiệp vừa bị xoá, mất mạng) -> ô trống có chữ thay vì biểu tượng ảnh vỡ
+  $('#wallGrid').addEventListener('error', (e) => {
+    const it = e.target.closest && e.target.closest('.wall-item'); if (it) it.classList.add('is-broken');
+  }, true);
   /** Thứ tự đặt quả châu: nhảy cóc qua các vị trí để ít quả vẫn phủ đều cây */
   function spreadOrder(n) {
     const gcd = (a, b) => (b ? gcd(b, a % b) : a);
@@ -2248,9 +2426,11 @@
   // Nút túi quà (góc trên) + quay lại màn trước
   let backTo = 'box';
   function openPanel(name) {
-    if (!['coll', 'grand', 'gclaim'].includes(current)) backTo = current;
+    if (!['coll', 'grand', 'gclaim', 'wall'].includes(current)) backTo = current;
     show(name);
   }
+  // nút vào Tường Santa Card (trang chủ, Cây thông, màn chia sẻ); nút quay lại về đúng màn trước
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-wall]')) { Sound.click(); openPanel('wall'); } });
   $('#bagBtn').addEventListener('click', () => { Sound.click(); openPanel('coll'); });
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-back]')) { Sound.click(); show(backTo, { replay: false }); }

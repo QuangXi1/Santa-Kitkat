@@ -103,9 +103,9 @@ do $$ declare r record; begin
   end loop;
 end $$;
 
--- cards: ai cũng xem được thiệp không bị ẩn, ai cũng treo được thiệp; admin làm được tất cả
-create policy cards_read   on public.cards for select to anon, authenticated using (hidden = false or public.is_admin());
-create policy cards_insert on public.cards for insert to anon, authenticated with check (hidden = false);
+-- cards: người chơi KHÔNG đọc/ghi bảng trực tiếp (bảng có player_id). Xem thiệp qua hàm list_cards (chỉ trả cột
+-- công khai, bỏ thiệp bị ẩn), treo thiệp qua hàm post_card (khi người chơi đã tick đồng ý). Admin làm được tất cả.
+create policy cards_read   on public.cards for select to authenticated using (public.is_admin());
 create policy cards_admin_upd on public.cards for update to authenticated using (public.is_admin()) with check (public.is_admin());
 create policy cards_admin_del on public.cards for delete to authenticated using (public.is_admin());
 
@@ -289,8 +289,12 @@ on conflict (id) do update set public = true, file_size_limit = 1048576, allowed
 
 drop policy if exists "kkc cards upload" on storage.objects;
 drop policy if exists "kkc cards admin delete" on storage.objects;
+drop policy if exists "kkc cards admin read" on storage.objects;
 create policy "kkc cards upload" on storage.objects for insert to anon, authenticated
   with check (bucket_id = 'cards');
+-- xoá ảnh trong Storage cần cả quyền SELECT lẫn DELETE trên storage.objects
+create policy "kkc cards admin read" on storage.objects for select to authenticated
+  using (bucket_id = 'cards' and public.is_admin());
 create policy "kkc cards admin delete" on storage.objects for delete to authenticated
   using (bucket_id = 'cards' and public.is_admin());
 
@@ -382,3 +386,82 @@ begin
 end $$;
 
 grant execute on function public.grand_spin(text, text, text), public.grand_claim(bigint, text, text, text, text, text) to anon, authenticated;
+
+-- =========================================================
+-- SANTA CARD CÔNG KHAI: Cây thông chung + Tường Santa Card
+-- Người chơi chỉ đi qua 2 hàm dưới (không chạm bảng cards trực tiếp -> không lộ player_id):
+--   list_cards : thiệp không bị ẩn, chỉ cột công khai, phân trang theo (created_at, id)
+--   post_card  : treo thiệp (chỉ gọi khi người chơi đã tick đồng ý), chống treo trùng 1 thiệp 2 lần
+-- Chạy lại nhiều lần không lỗi.
+-- =========================================================
+alter table public.cards add column if not exists client_ref text check (client_ref ~ '^[A-Za-z0-9_-]{1,40}$');
+create unique index if not exists cards_client_ref_uq on public.cards (player_id, client_ref) where client_ref is not null;
+create index if not exists cards_wall_idx on public.cards (created_at desc, id desc) where hidden = false;
+
+drop function if exists public.list_cards(int, timestamptz, uuid);
+create function public.list_cards(p_limit int default 20, p_before_at timestamptz default null, p_before_id uuid default null)
+returns table (id uuid, created_at timestamptz, nickname text, frame text, image_path text)
+language sql stable security definer set search_path = public as $$
+  select c.id, c.created_at, c.nickname, c.frame, c.image_path
+  from public.cards c
+  where c.hidden = false
+    and (p_before_at is null
+         or c.created_at < p_before_at
+         or (p_before_id is not null and c.created_at = p_before_at and c.id < p_before_id))
+  order by c.created_at desc, c.id desc
+  limit least(greatest(coalesce(p_limit, 20), 1), 50);
+$$;
+
+-- {ok:true, id, created_at[, dup:true]} hoặc {ok:false, reason:'invalid'|'no_image'|'limit'}
+drop function if exists public.post_card(text, text, text, text, text, text, text);
+create function public.post_card(p_player text, p_nickname text, p_frame text, p_quote_type text, p_bar text,
+                                 p_image_path text, p_client_ref text) returns json
+language plpgsql security definer set search_path = public as $$
+declare v_id uuid; v_at timestamptz; v_owner text;
+begin
+  if p_player is null or length(p_player) not between 8 and 64
+     or p_client_ref is null or p_client_ref !~ '^[A-Za-z0-9_-]{1,40}$'
+     or p_image_path is null or p_image_path !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}/[A-Za-z0-9_-]+\.jpg$' then
+    return json_build_object('ok', false, 'reason', 'invalid');
+  end if;
+  -- ảnh phải do chính người chơi này tải lên (tên tệp bắt đầu bằng mã người chơi) và đã có trong Storage
+  if split_part(split_part(p_image_path, '/', 2), '-', 1) <> left(regexp_replace(p_player, '[^A-Za-z0-9]', '', 'g'), 10) then
+    return json_build_object('ok', false, 'reason', 'invalid');
+  end if;
+  if not exists (select 1 from storage.objects o where o.bucket_id = 'cards' and o.name = p_image_path) then
+    return json_build_object('ok', false, 'reason', 'no_image');
+  end if;
+  -- đã treo thiệp này rồi (bấm 2 lần / thử lại sau khi mất mạng) -> trả lại dòng cũ, không tạo thêm
+  select c.id, c.created_at into v_id, v_at from public.cards c where c.player_id = p_player and c.client_ref = p_client_ref;
+  if found then return json_build_object('ok', true, 'id', v_id, 'created_at', v_at, 'dup', true); end if;
+  select c.player_id into v_owner from public.cards c where c.image_path = p_image_path limit 1;
+  if found then return json_build_object('ok', false, 'reason', 'invalid'); end if;
+  -- chống spam nhẹ: tối đa 30 thiệp / người chơi / 24 giờ
+  if (select count(*) from public.cards c where c.player_id = p_player and c.created_at > now() - interval '1 day') >= 30 then
+    return json_build_object('ok', false, 'reason', 'limit');
+  end if;
+  insert into public.cards (player_id, nickname, frame, quote_type, bar, image_path, client_ref)
+  values (p_player, nullif(left(trim(coalesce(p_nickname, '')), 20), ''), left(p_frame, 20),
+          case when p_quote_type in ('joke', 'chal') then p_quote_type end,
+          case when p_bar in ('classic', 'milo') then p_bar end, p_image_path, p_client_ref)
+  on conflict (player_id, client_ref) where client_ref is not null do nothing
+  returning id, created_at into v_id, v_at;
+  if v_id is null then -- 2 yêu cầu cùng lúc: lấy dòng vừa được yêu cầu kia tạo
+    select c.id, c.created_at into v_id, v_at from public.cards c where c.player_id = p_player and c.client_ref = p_client_ref;
+    return json_build_object('ok', true, 'id', v_id, 'created_at', v_at, 'dup', true);
+  end if;
+  return json_build_object('ok', true, 'id', v_id, 'created_at', v_at);
+end $$;
+
+grant execute on function public.list_cards(int, timestamptz, uuid),
+  public.post_card(text, text, text, text, text, text, text) to anon, authenticated;
+
+-- ---------- Quyền trên bảng ----------
+-- Project Supabase mới KHÔNG tự cấp quyền bảng cho anon/authenticated -> cấp đúng những gì các policy ở trên cho phép
+-- (RLS vẫn lọc từng dòng). anon không có quyền gì trên bảng cards.
+revoke all on table public.cards from anon;
+grant select, update, delete on table public.cards to authenticated;                 -- chỉ admin (policy)
+grant select, insert, update, delete on table public.codes to authenticated;         -- chỉ admin (policy)
+grant insert on table public.pulls, public.events, public.duels to anon, authenticated;
+grant select on table public.pulls, public.events, public.duels, public.voucher_claims,
+  public.grand_wins, public.admins to authenticated;                                  -- chỉ admin (policy)

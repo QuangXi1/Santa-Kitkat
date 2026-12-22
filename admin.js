@@ -91,16 +91,23 @@
   }
   $('#cards').addEventListener('click', async (e) => {
     const h = e.target.closest('[data-hide]'), d = e.target.closest('[data-del]');
+    // Ẩn: thiệp biến mất khỏi Cây thông + Tường (hàm list_cards bỏ thiệp hidden), nhưng ẢNH vẫn mở được bằng link trực tiếp
+    // vì bucket "cards" là công khai. Muốn gỡ hẳn ảnh thì dùng "Xoá".
     if (h) {
       const c = cards[+h.dataset.hide];
-      await call('/rest/v1/cards?id=eq.' + c.id, { method: 'PATCH', body: { hidden: !c.hidden }, headers: { Prefer: 'return=minimal' } });
+      try {
+        await call('/rest/v1/cards?id=eq.' + c.id, { method: 'PATCH', body: { hidden: !c.hidden }, headers: { Prefer: 'return=minimal' } });
+      } catch (err) { alert('Không đổi được trạng thái thiệp: ' + err.message); }
       loadCards(); loadStats().catch(() => {});
     }
     if (d) {
       const c = cards[+d.dataset.del];
       if (!confirm('Xoá hẳn thiệp này và ảnh của nó? Không khôi phục được.')) return;
-      await call('/rest/v1/cards?id=eq.' + c.id, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
-      await call('/storage/v1/object/cards/' + c.image_path, { method: 'DELETE' }).catch(() => {});
+      try {
+        await call('/rest/v1/cards?id=eq.' + c.id, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+      } catch (err) { alert('Không xoá được thiệp: ' + err.message); loadCards(); return; }
+      try { await call('/storage/v1/object/cards/' + c.image_path, { method: 'DELETE' }); }
+      catch (err) { alert('Đã xoá thiệp nhưng chưa xoá được ảnh trong Storage (ảnh vẫn mở được bằng link): ' + err.message); }
       loadCards(); loadStats().catch(() => {});
     }
   });
